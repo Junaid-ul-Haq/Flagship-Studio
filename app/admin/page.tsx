@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.DATABASE_URL!;
 
 // NOTE: This is a global variable to avoid creating multiple instances of PrismaClient
 // In production, you should use a connection pool or a singleton pattern
@@ -10,59 +10,33 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
-// Initialize Prisma client with error handling
-let prisma: PrismaClient;
+const pool = new Pool({ connectionString });
+const adapter = new PrismaPg(pool);
 
-if (connectionString) {
-  try {
-    const pool = new Pool({ connectionString });
-    const adapter = new PrismaPg(pool);
-    prisma =
-      globalForPrisma.prisma ??
-      new PrismaClient({
-        adapter,
-      });
-    if (process.env.NODE_ENV !== "production") {
-      globalForPrisma.prisma = prisma;
-    }
-  } catch (error) {
-    console.error("Failed to initialize Prisma:", error);
-    // Fallback: create a basic PrismaClient without adapter
-    prisma = globalForPrisma.prisma ?? new PrismaClient();
-  }
-} else {
-  // Fallback if no DATABASE_URL
-  prisma = globalForPrisma.prisma ?? new PrismaClient();
-}
+const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    adapter,
+  });
 
 async function getCourseRegistrations() {
   try {
-    if (!connectionString) {
-      console.error("DATABASE_URL is not set");
-      return [];
-    }
     return await prisma.courseRegistration.findMany({
       orderBy: { createdAt: 'desc' }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching course registrations:", error);
-    // Return empty array to prevent page crash
     return [];
   }
 }
 
 async function getStudioBookings() {
   try {
-    if (!connectionString) {
-      console.error("DATABASE_URL is not set");
-      return [];
-    }
     return await prisma.studioBooking.findMany({
       orderBy: { createdAt: 'desc' }
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error fetching studio bookings:", error);
-    // Return empty array to prevent page crash
     return [];
   }
 }
